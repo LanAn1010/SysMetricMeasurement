@@ -11,7 +11,6 @@ struct MetricMeasurementiOSPoCApp: App {
     }
 }
 
-
 struct ContentView: View {
     @State private var model = TraceModel()
 
@@ -59,7 +58,6 @@ struct ContentView: View {
 
             if let path = process.executablePath {
                 Text(path)
-                    .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }

@@ -43,8 +43,8 @@
 		A40000000000000000000002 /* MetricMeasurementiOSPoC */ = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000006 /* TraceCapture.h */,
 				A20000000000000000000007 /* MetricMeasurementiOSPoC-Bridging-Header.h */,
+				A20000000000000000000006 /* TraceCapture.h */,
 				A20000000000000000000005 /* TraceCapture.m */,
 				A20000000000000000000004 /* ATRCProcessParser.swift */,
 				A20000000000000000000002 /* ContentView.swift */,

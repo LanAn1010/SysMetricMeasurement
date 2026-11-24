@@ -21,11 +21,11 @@ enum ATRCProcessParserError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingStackshot:
-            "The trace does not contain a kcdata stackshot."
+            "the trace does not contain a kcdata stackshot"
         case .malformedStackshot:
-            "The kcdata stackshot is malformed or truncated."
+            "kcdata stackshot is malformed or truncated"
         case .noProcesses:
-            "The stackshot did not contain any task snapshots."
+            "stackshot did not contain any task snapshots"
         }
     }
 }
@@ -63,9 +63,7 @@ enum ATRCProcessParser {
                 return lhs.pid < rhs.pid
             }
 
-        guard !processes.isEmpty else {
-            throw ATRCProcessParserError.noProcesses
-        }
+        guard !processes.isEmpty else { throw ATRCProcessParserError.noProcesses }
         return processes
     }
 
