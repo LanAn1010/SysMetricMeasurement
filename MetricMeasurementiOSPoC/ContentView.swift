@@ -12,60 +12,57 @@ struct MetricMeasurementiOSPoCApp: App {
 }
 
 struct ContentView: View {
-    @State private var model = TraceModel()
+    @State private var controller = TraceController()
 
     var body: some View {
         List {
-            if model.processes.count != 0 {
-                Section("\(model.visibleProcesses.count) of \(model.processes.count) processes") {
-                    ForEach(model.processes) {
+            if controller.processes.count != 0 {
+                Section("\(controller.visibleProcesses.count) of \(controller.processes.count) processes") {
+                    ForEach(controller.visibleProcesses) {
                         ProcessRow($0)
                     }
                 }
             }
         }
         .navigationTitle("Trace Processes")
-        .searchable(
-            text: $model.searchText,
-            prompt: "Name, PID, or executable path"
-        )
+        .searchable(text: $controller.searchText, prompt: "Name, PID, or executable path")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task { await model.capture() }
+                    Task { await controller.capture() }
                 } label: {
-                    if model.isCapturing {
+                    if controller.isCapturing {
                         ProgressView()
                     } else {
                         Label("Capture", systemImage: "waveform.path.ecg")
                     }
                 }
-                .disabled(model.isCapturing)
+                .disabled(controller.isCapturing)
+            }
+        }
+        .overlay {
+            if controller.visibleProcesses.isEmpty {
+                ContentUnavailableView.search
             }
         }
     }
 
     func ProcessRow(_ process: TraceProcess) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
+        VStack(alignment: .leading) {
+            HStack(spacing: 0) {
                 Text(process.name)
-                    .font(.headline)
                 Spacer()
-                Text("PID \(process.pid)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                Text("PID ") + Text("\(process.pid)").foregroundStyle(.blue.gradient)
             }
-
+            .foregroundStyle(.secondary)
+            .font(.subheadline.weight(.medium))
+            .textCase(.uppercase)
+            
             if let path = process.executablePath {
                 Text(path)
-                    .foregroundStyle(.secondary)
+                    .textScale(.secondary)
                     .lineLimit(2)
-            }
-
-            if let uid = process.uid {
-                Text("UID \(uid)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                    
             }
         }
         .padding(.vertical, 2)
@@ -74,7 +71,7 @@ struct ContentView: View {
 
 @MainActor
 @Observable
-final class TraceModel {
+final class TraceController {
     private(set) var processes: [TraceProcess] = []
     private(set) var visibleProcesses: [TraceProcess] = []
     private(set) var traceURL: URL?

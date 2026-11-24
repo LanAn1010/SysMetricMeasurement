@@ -164,8 +164,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 48S57XVT54;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.mo7.research.metricmeasurement-process-list";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "MetricMeasurementiOSPoC/MetricMeasurementiOSPoC-Bridging-Header.h";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -182,8 +186,12 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 48S57XVT54;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.mo7.research.metricmeasurement-process-list";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "MetricMeasurementiOSPoC/MetricMeasurementiOSPoC-Bridging-Header.h";
 				SWIFT_STRICT_CONCURRENCY = complete;
