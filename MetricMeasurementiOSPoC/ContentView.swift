@@ -19,7 +19,11 @@ struct ContentView: View {
             if controller.processes.count != 0 {
                 Section("\(controller.visibleProcesses.count) of \(controller.processes.count) processes") {
                     ForEach(controller.visibleProcesses) {
-                        ProcessRow($0)
+                        ProcessNavigationRow(
+                            name: $0.name,
+                            processIdentifier: $0.pid,
+                            executablePath: $0.executablePath
+                        )
                     }
                 }
             }
@@ -47,19 +51,48 @@ struct ContentView: View {
         }
     }
 
-    func ProcessRow(_ process: TraceProcess) -> some View {
+}
+
+private struct ProcessNavigationRow: View {
+    let name: String
+    let processIdentifier: Int32
+    let executablePath: String?
+
+    var body: some View {
+        NavigationLink {
+            ProcessMetricsView(
+                processName: name,
+                processIdentifier: processIdentifier,
+                executablePath: executablePath
+            )
+        } label: {
+            ProcessRow(
+                name: name,
+                processIdentifier: processIdentifier,
+                executablePath: executablePath
+            )
+        }
+    }
+}
+
+private struct ProcessRow: View {
+    let name: String
+    let processIdentifier: Int32
+    let executablePath: String?
+
+    var body: some View {
         VStack(alignment: .leading) {
             HStack(spacing: 0) {
-                Text(process.name)
+                Text(name)
                 Spacer()
-                Text("PID ") + Text("\(process.pid)").foregroundStyle(.blue.gradient)
+                Text("PID ") + Text(processIdentifier.formatted()).foregroundStyle(.blue.gradient)
             }
             .foregroundStyle(.secondary)
             .font(.subheadline.weight(.medium))
             .textCase(.uppercase)
             
-            if let path = process.executablePath {
-                Text(path)
+            if let executablePath {
+                Text(executablePath)
                     .textScale(.secondary)
                     .lineLimit(2)
                     
