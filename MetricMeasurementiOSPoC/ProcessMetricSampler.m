@@ -128,7 +128,7 @@ static NSString * const ProcessMetricSamplerErrorDomain = @"ProcessMetricSampler
             }
             if (sampleCount == 0) {
                 NSError *error = [self errorWithDescription:
-                    @"No metrics were returned. The process may have exited."];
+                    @"No metrics were returned. The process may have exited or may be protected."];
                 dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
                 return;
             }

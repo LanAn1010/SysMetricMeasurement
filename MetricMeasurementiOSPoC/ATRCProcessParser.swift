@@ -9,8 +9,130 @@ struct TraceProcess: Identifiable, Equatable, Sendable {
     let name: String
     let executableUUID: UUID?
     let executablePath: String?
+    let snapshot: TraceTaskSnapshot
+    let ioStatistics: TraceIOStatistics?
+    let threadSummary: TraceThreadSummary
+    let threads: [TraceThread]
 
     var id: UInt64 { uniquePID }
+}
+
+struct TraceTaskSnapshot: Equatable, Sendable {
+    let terminatedThreadUserTime: UInt64
+    let terminatedThreadSystemTime: UInt64
+    let startTimeSeconds: UInt64
+    let physicalFootprintBytes: UInt64
+    let maximumResidentBytes: UInt64
+    let suspendCount: UInt32
+    let faults: UInt32
+    let pageIns: UInt32
+    let copyOnWriteFaults: UInt32
+    let wasThrottled: Bool
+    let didThrottle: Bool
+    let latencyQoS: UInt32
+
+    var startDate: Date? {
+        guard startTimeSeconds > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(startTimeSeconds))
+    }
+}
+
+struct TraceIOStatistics: Equatable, Sendable {
+    let diskReadsCount: UInt64
+    let diskReadsBytes: UInt64
+    let diskWritesCount: UInt64
+    let diskWritesBytes: UInt64
+    let priorityCounts: [UInt64]
+    let priorityBytes: [UInt64]
+    let pagingCount: UInt64
+    let pagingBytes: UInt64
+    let nonPagingCount: UInt64
+    let nonPagingBytes: UInt64
+    let dataCount: UInt64
+    let dataBytes: UInt64
+    let metadataCount: UInt64
+    let metadataBytes: UInt64
+}
+
+struct TraceThread: Identifiable, Equatable, Sendable {
+    let threadID: UInt64
+    let name: String?
+    let waitEvent: UInt64
+    let totalSystemCalls: UInt64
+    let userTime: UInt64
+    let systemTime: UInt64
+    let state: UInt32
+    let basePriority: Int16
+    let scheduledPriority: Int16
+    let effectiveQoS: UInt8
+    let requestedQoS: UInt8
+    let requestedQoSOverride: UInt8
+    let ioTier: UInt8
+
+    var id: UInt64 { threadID }
+}
+
+enum TraceThreadState: UInt32, CaseIterable, Identifiable, Equatable, Sendable {
+    case waiting = 0x01
+    case suspended = 0x02
+    case running = 0x04
+    case uninterruptible = 0x08
+    case terminating = 0x30
+    case idle = 0x80
+
+    var id: UInt32 { rawValue }
+}
+
+struct TraceThreadStateCount: Identifiable, Equatable, Sendable {
+    let state: TraceThreadState
+    let count: Int
+
+    var id: TraceThreadState { state }
+}
+
+struct TraceQoSCount: Identifiable, Equatable, Sendable {
+    let qos: UInt8
+    let count: Int
+
+    var id: UInt8 { qos }
+}
+
+struct TraceThreadSummary: Equatable, Sendable {
+    let count: Int
+    let totalUserTime: UInt64
+    let totalSystemTime: UInt64
+    let totalSystemCalls: UInt64
+    let minimumBasePriority: Int16?
+    let maximumBasePriority: Int16?
+    let minimumScheduledPriority: Int16?
+    let maximumScheduledPriority: Int16?
+    let stateCounts: [TraceThreadStateCount]
+    let qosCounts: [TraceQoSCount]
+
+    init(threads: [TraceThread], snapshot: TraceTaskSnapshot) {
+        count = threads.count
+        totalUserTime = threads.reduce(snapshot.terminatedThreadUserTime) {
+            $0.addingReportingOverflow($1.userTime).overflow ? UInt64.max : $0 + $1.userTime
+        }
+        totalSystemTime = threads.reduce(snapshot.terminatedThreadSystemTime) {
+            $0.addingReportingOverflow($1.systemTime).overflow ? UInt64.max : $0 + $1.systemTime
+        }
+        totalSystemCalls = threads.reduce(0) {
+            $0.addingReportingOverflow($1.totalSystemCalls).overflow ? UInt64.max : $0 + $1.totalSystemCalls
+        }
+        minimumBasePriority = threads.map(\.basePriority).min()
+        maximumBasePriority = threads.map(\.basePriority).max()
+        minimumScheduledPriority = threads.map(\.scheduledPriority).min()
+        maximumScheduledPriority = threads.map(\.scheduledPriority).max()
+        stateCounts = TraceThreadState.allCases.compactMap { state in
+            let matchingCount = threads.count { ($0.state & state.rawValue) != 0 }
+            return matchingCount > 0 ? TraceThreadStateCount(state: state, count: matchingCount) : nil
+        }
+        let qosHistogram = Dictionary(grouping: threads, by: \.effectiveQoS)
+        qosCounts = qosHistogram
+            .map { TraceQoSCount(qos: $0.key, count: $0.value.count) }
+            .sorted { $0.qos < $1.qos }
+    }
 }
 
 enum ATRCProcessParserError: LocalizedError {
@@ -36,7 +158,11 @@ enum ATRCProcessParser {
     private static let containerEnd: UInt32 = 0x14
     private static let arrayTypeRange: ClosedRange<UInt32> = 0x20...0x2f
     private static let taskContainer: UInt32 = 0x903
+    private static let threadContainer: UInt32 = 0x904
+    private static let ioStatistics: UInt32 = 0x901
     private static let taskSnapshot: UInt32 = 0x905
+    private static let threadSnapshot: UInt32 = 0x906
+    private static let threadName: UInt32 = 0x909
     private static let loadInfo64: UInt32 = 0x31
     private static let binaryPlistMagic = Array("bplist00".utf8)
 
@@ -55,7 +181,14 @@ enum ATRCProcessParser {
                     gid: snapshot.gid,
                     name: snapshot.name,
                     executableUUID: snapshot.executableUUID,
-                    executablePath: snapshot.executableUUID.flatMap { executablePaths[$0] }
+                    executablePath: snapshot.executableUUID.flatMap { executablePaths[$0] },
+                    snapshot: snapshot.snapshot,
+                    ioStatistics: snapshot.ioStatistics,
+                    threadSummary: TraceThreadSummary(
+                        threads: snapshot.threads,
+                        snapshot: snapshot.snapshot
+                    ),
+                    threads: snapshot.threads
                 )
             }
             .sorted { lhs, rhs in
@@ -75,11 +208,48 @@ enum ATRCProcessParser {
         let gid: UInt32?
         let name: String
         let executableUUID: UUID?
+        let snapshot: TraceTaskSnapshot
+        let ioStatistics: TraceIOStatistics?
+        let threads: [TraceThread]
     }
 
     private struct TaskContext {
         let containerID: UInt64
         var executableUUID: UUID?
+        var snapshot: TaskSnapshotPayload?
+        var ioStatistics: TraceIOStatistics?
+        var threads: [TraceThread]
+    }
+
+    private struct TaskSnapshotPayload {
+        let uniquePID: UInt64
+        let pid: Int32
+        let parentPID: Int32?
+        let uid: UInt32?
+        let gid: UInt32?
+        let name: String
+        let snapshot: TraceTaskSnapshot
+    }
+
+    private struct ThreadContext {
+        let containerID: UInt64
+        var snapshot: ThreadSnapshotPayload?
+        var name: String?
+    }
+
+    private struct ThreadSnapshotPayload {
+        let threadID: UInt64
+        let waitEvent: UInt64
+        let totalSystemCalls: UInt64
+        let userTime: UInt64
+        let systemTime: UInt64
+        let state: UInt32
+        let basePriority: Int16
+        let scheduledPriority: Int16
+        let effectiveQoS: UInt8
+        let requestedQoS: UInt8
+        let requestedQoSOverride: UInt8
+        let ioTier: UInt8
     }
 
     private static func taskSnapshots(in data: Data) throws -> [TaskSnapshot] {
@@ -95,6 +265,7 @@ enum ATRCProcessParser {
 
             var cursor = start
             var currentTask: TaskContext?
+            var currentThread: ThreadContext?
             var snapshots: [TaskSnapshot] = []
 
             while cursor <= bytes.count - 16 {
@@ -119,9 +290,59 @@ enum ATRCProcessParser {
                         limit: bytes.count
                     )
                     if containerType == taskContainer {
-                        currentTask = TaskContext(containerID: flags, executableUUID: nil)
+                        currentTask = TaskContext(
+                            containerID: flags,
+                            executableUUID: nil,
+                            snapshot: nil,
+                            ioStatistics: nil,
+                            threads: []
+                        )
+                    } else if containerType == threadContainer, currentTask != nil {
+                        currentThread = ThreadContext(
+                            containerID: flags,
+                            snapshot: nil,
+                            name: nil
+                        )
                     }
+                } else if type == containerEnd, currentThread?.containerID == flags {
+                    if let threadSnapshot = currentThread?.snapshot {
+                        let parsedName = currentThread?.name
+                        currentTask?.threads.append(
+                            TraceThread(
+                                threadID: threadSnapshot.threadID,
+                                name: parsedName?.isEmpty == false ? parsedName : nil,
+                                waitEvent: threadSnapshot.waitEvent,
+                                totalSystemCalls: threadSnapshot.totalSystemCalls,
+                                userTime: threadSnapshot.userTime,
+                                systemTime: threadSnapshot.systemTime,
+                                state: threadSnapshot.state,
+                                basePriority: threadSnapshot.basePriority,
+                                scheduledPriority: threadSnapshot.scheduledPriority,
+                                effectiveQoS: threadSnapshot.effectiveQoS,
+                                requestedQoS: threadSnapshot.requestedQoS,
+                                requestedQoSOverride: threadSnapshot.requestedQoSOverride,
+                                ioTier: threadSnapshot.ioTier
+                            )
+                        )
+                    }
+                    currentThread = nil
                 } else if type == containerEnd, currentTask?.containerID == flags {
+                    if let context = currentTask, let payload = context.snapshot {
+                        snapshots.append(
+                            TaskSnapshot(
+                                uniquePID: payload.uniquePID,
+                                pid: payload.pid,
+                                parentPID: payload.parentPID,
+                                uid: payload.uid,
+                                gid: payload.gid,
+                                name: payload.name,
+                                executableUUID: context.executableUUID,
+                                snapshot: payload.snapshot,
+                                ioStatistics: context.ioStatistics,
+                                threads: context.threads
+                            )
+                        )
+                    }
                     currentTask = nil
                 } else if arrayTypeRange.contains(type), currentTask != nil {
                     let elementType = UInt32(truncatingIfNeeded: flags >> 32)
@@ -145,6 +366,66 @@ enum ATRCProcessParser {
                         let uniquePID: UInt64 = readLittleEndian(
                             from: base,
                             at: payloadOffset,
+                            limit: bytes.count
+                        ),
+                        let terminatedThreadUserTime: UInt64 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 16,
+                            limit: bytes.count
+                        ),
+                        let terminatedThreadSystemTime: UInt64 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 24,
+                            limit: bytes.count
+                        ),
+                        let startTimeSeconds: UInt64 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 32,
+                            limit: bytes.count
+                        ),
+                        let physicalFootprintBytes: UInt64 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 40,
+                            limit: bytes.count
+                        ),
+                        let maximumResidentBytes: UInt64 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 48,
+                            limit: bytes.count
+                        ),
+                        let suspendCount: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 56,
+                            limit: bytes.count
+                        ),
+                        let faults: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 60,
+                            limit: bytes.count
+                        ),
+                        let pageIns: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 64,
+                            limit: bytes.count
+                        ),
+                        let copyOnWriteFaults: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 68,
+                            limit: bytes.count
+                        ),
+                        let wasThrottled: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 72,
+                            limit: bytes.count
+                        ),
+                        let didThrottle: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 76,
+                            limit: bytes.count
+                        ),
+                        let latencyQoS: UInt32 = readLittleEndian(
+                            from: base,
+                            at: payloadOffset + 80,
                             limit: bytes.count
                         ),
                         let pid: Int32 = readLittleEndian(
@@ -171,16 +452,50 @@ enum ATRCProcessParser {
                         ? readLittleEndian(from: base, at: payloadOffset + 128, limit: bytes.count)
                         : nil
 
-                    snapshots.append(
-                        TaskSnapshot(
+                    currentTask?.snapshot = TaskSnapshotPayload(
                             uniquePID: uniquePID,
                             pid: pid,
                             parentPID: parentPID,
                             uid: uid,
                             gid: gid,
                             name: name,
-                            executableUUID: currentTask?.executableUUID
+                            snapshot: TraceTaskSnapshot(
+                                terminatedThreadUserTime: terminatedThreadUserTime,
+                                terminatedThreadSystemTime: terminatedThreadSystemTime,
+                                startTimeSeconds: startTimeSeconds,
+                                physicalFootprintBytes: physicalFootprintBytes,
+                                maximumResidentBytes: maximumResidentBytes,
+                                suspendCount: suspendCount,
+                                faults: faults,
+                                pageIns: pageIns,
+                                copyOnWriteFaults: copyOnWriteFaults,
+                                wasThrottled: wasThrottled != 0,
+                                didThrottle: didThrottle != 0,
+                                latencyQoS: latencyQoS
+                            )
                         )
+                } else if type == ioStatistics,
+                          currentTask != nil,
+                          currentThread == nil,
+                          payloadSize >= 160 {
+                    currentTask?.ioStatistics = parseIOStatistics(
+                        from: base,
+                        at: payloadOffset,
+                        limit: bytes.count
+                    )
+                } else if type == threadSnapshot,
+                          currentThread != nil,
+                          payloadSize >= 104 {
+                    currentThread?.snapshot = parseThreadSnapshot(
+                        from: base,
+                        at: payloadOffset,
+                        limit: bytes.count
+                    )
+                } else if type == threadName, currentThread != nil {
+                    currentThread?.name = nullTerminatedString(
+                        at: payloadOffset,
+                        maximumLength: payloadSize,
+                        bytes: bytes
                     )
                 }
 
@@ -194,6 +509,78 @@ enum ATRCProcessParser {
 
             return snapshots
         }
+    }
+
+    private static func parseIOStatistics(
+        from base: UnsafeRawPointer,
+        at offset: Int,
+        limit: Int
+    ) -> TraceIOStatistics? {
+        var values: [UInt64] = []
+        values.reserveCapacity(20)
+        for index in 0..<20 {
+            guard let value: UInt64 = readLittleEndian(
+                from: base,
+                at: offset + index * 8,
+                limit: limit
+            ) else {
+                return nil
+            }
+            values.append(value)
+        }
+        return TraceIOStatistics(
+            diskReadsCount: values[0],
+            diskReadsBytes: values[1],
+            diskWritesCount: values[2],
+            diskWritesBytes: values[3],
+            priorityCounts: Array(values[4...7]),
+            priorityBytes: Array(values[8...11]),
+            pagingCount: values[12],
+            pagingBytes: values[13],
+            nonPagingCount: values[14],
+            nonPagingBytes: values[15],
+            dataCount: values[16],
+            dataBytes: values[17],
+            metadataCount: values[18],
+            metadataBytes: values[19]
+        )
+    }
+
+    private static func parseThreadSnapshot(
+        from base: UnsafeRawPointer,
+        at offset: Int,
+        limit: Int
+    ) -> ThreadSnapshotPayload? {
+        guard
+            let threadID: UInt64 = readLittleEndian(from: base, at: offset, limit: limit),
+            let waitEvent: UInt64 = readLittleEndian(from: base, at: offset + 8, limit: limit),
+            let totalSystemCalls: UInt64 = readLittleEndian(from: base, at: offset + 24, limit: limit),
+            let userTime: UInt64 = readLittleEndian(from: base, at: offset + 48, limit: limit),
+            let systemTime: UInt64 = readLittleEndian(from: base, at: offset + 56, limit: limit),
+            let state: UInt32 = readLittleEndian(from: base, at: offset + 88, limit: limit),
+            let basePriority: Int16 = readLittleEndian(from: base, at: offset + 96, limit: limit),
+            let scheduledPriority: Int16 = readLittleEndian(from: base, at: offset + 98, limit: limit),
+            let effectiveQoS: UInt8 = readLittleEndian(from: base, at: offset + 100, limit: limit),
+            let requestedQoS: UInt8 = readLittleEndian(from: base, at: offset + 101, limit: limit),
+            let requestedQoSOverride: UInt8 = readLittleEndian(from: base, at: offset + 102, limit: limit),
+            let ioTier: UInt8 = readLittleEndian(from: base, at: offset + 103, limit: limit)
+        else {
+            return nil
+        }
+        return ThreadSnapshotPayload(
+            threadID: threadID,
+            waitEvent: waitEvent,
+            totalSystemCalls: totalSystemCalls,
+            userTime: userTime,
+            systemTime: systemTime,
+            state: state,
+            basePriority: basePriority,
+            scheduledPriority: scheduledPriority,
+            effectiveQoS: effectiveQoS,
+            requestedQoS: requestedQoS,
+            requestedQoSOverride: requestedQoSOverride,
+            ioTier: ioTier
+        )
     }
 
     private static func executablePathMap(in data: Data) -> [UUID: String] {

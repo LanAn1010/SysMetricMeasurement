@@ -18,12 +18,12 @@ struct ContentView: View {
         List {
             if controller.processes.count != 0 {
                 Section("\(controller.visibleProcesses.count) of \(controller.processes.count) processes") {
-                    ForEach(controller.visibleProcesses) {
-                        ProcessNavigationRow(
-                            name: $0.name,
-                            processIdentifier: $0.pid,
-                            executablePath: $0.executablePath
-                        )
+                    ForEach(controller.visibleProcesses) { process in
+                        NavigationLink {
+                            ProcessMetricsView(process: process)
+                        } label: {
+                            ProcessRow(process)
+                        }
                     }
                 }
             }
@@ -31,7 +31,16 @@ struct ContentView: View {
         .navigationTitle("Trace Processes")
         .searchable(text: $controller.searchText, prompt: "Name, PID, or executable path")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let traceURL = controller.traceURL {
+                    Button("Share trace", systemImage: "square.and.arrow.up") {
+                        _ = traceURL.startAccessingSecurityScopedResource()
+                        defer { traceURL.stopAccessingSecurityScopedResource() }
+                        let controller = UIActivityViewController(activityItems: [traceURL], applicationActivities: nil)
+                        UIApplication.shared.windows[0].rootViewController!.present(controller, animated: true)
+                    }
+                }
+                
                 Button {
                     Task { await controller.capture() }
                 } label: {
@@ -51,51 +60,23 @@ struct ContentView: View {
         }
     }
 
-}
-
-private struct ProcessNavigationRow: View {
-    let name: String
-    let processIdentifier: Int32
-    let executablePath: String?
-
-    var body: some View {
-        NavigationLink {
-            ProcessMetricsView(
-                processName: name,
-                processIdentifier: processIdentifier,
-                executablePath: executablePath
-            )
-        } label: {
-            ProcessRow(
-                name: name,
-                processIdentifier: processIdentifier,
-                executablePath: executablePath
-            )
-        }
-    }
-}
-
-private struct ProcessRow: View {
-    let name: String
-    let processIdentifier: Int32
-    let executablePath: String?
-
-    var body: some View {
+    func ProcessRow(_ process: TraceProcess) -> some View {
         VStack(alignment: .leading) {
-            HStack(spacing: 0) {
-                Text(name)
-                Spacer()
-                Text("PID ") + Text(processIdentifier.formatted()).foregroundStyle(.blue.gradient)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("PID ").textScale(.secondary) +
+                Text(process.pid.formatted())
+                    .foregroundStyle(.blue.gradient)
+                    .textScale(.secondary)
+                Text(process.name)
             }
             .foregroundStyle(.secondary)
             .font(.subheadline.weight(.medium))
             .textCase(.uppercase)
             
-            if let executablePath {
+            if let executablePath = process.executablePath {
                 Text(executablePath)
                     .textScale(.secondary)
                     .lineLimit(2)
-                    
             }
         }
         .padding(.vertical, 2)
