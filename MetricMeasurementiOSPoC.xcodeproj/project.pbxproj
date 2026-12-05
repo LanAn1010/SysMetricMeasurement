@@ -12,6 +12,7 @@
 		A10000000000000000000005 /* TraceCapture.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* TraceCapture.m */; };
 		A10000000000000000000006 /* ProcessMetricSampler.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* ProcessMetricSampler.m */; };
 		A10000000000000000000007 /* ProcessMetricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* ProcessMetricsView.swift */; };
+		A10000000000000000000008 /* SystemTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* SystemTelemetry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +25,7 @@
 		A20000000000000000000010 /* ProcessMetricSampler.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ProcessMetricSampler.m; sourceTree = "<group>"; };
 		A20000000000000000000011 /* ProcessMetricSampler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProcessMetricSampler.h; sourceTree = "<group>"; };
 		A20000000000000000000012 /* ProcessMetricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessMetricsView.swift; sourceTree = "<group>"; };
+		A20000000000000000000013 /* SystemTelemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTelemetry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -55,6 +57,7 @@
 				A20000000000000000000005 /* TraceCapture.m */,
 				A20000000000000000000004 /* ATRCProcessParser.swift */,
 				A20000000000000000000012 /* ProcessMetricsView.swift */,
+				A20000000000000000000013 /* SystemTelemetry.swift */,
 				A20000000000000000000002 /* ContentView.swift */,
 			);
 			path = MetricMeasurementiOSPoC;
@@ -142,6 +145,7 @@
 				A10000000000000000000005 /* TraceCapture.m in Sources */,
 				A10000000000000000000006 /* ProcessMetricSampler.m in Sources */,
 				A10000000000000000000007 /* ProcessMetricsView.swift in Sources */,
+				A10000000000000000000008 /* SystemTelemetry.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -175,6 +179,7 @@
 				DEVELOPMENT_TEAM = 48S57XVT54;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MeasurementPoC;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -199,6 +204,7 @@
 				DEVELOPMENT_TEAM = 48S57XVT54;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MeasurementPoC;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

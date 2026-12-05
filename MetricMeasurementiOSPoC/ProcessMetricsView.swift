@@ -3,66 +3,226 @@ import Foundation
 import SwiftUI
 
 struct ProcessMetricsView: View {
-    let process: TraceProcess
+    let traceController: TraceController
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: ProcessMetricsModel
 
-    init(process: TraceProcess) {
-        self.process = process
+    init(process: TraceProcess, capturedAt: Date?, traceController: TraceController) {
+        self.traceController = traceController
         _model = State(
             initialValue: ProcessMetricsModel(
-                processIdentifier: process.pid,
-                processUID: process.uid
+                process: process,
+                capturedAt: capturedAt
             )
         )
     }
 
     var body: some View {
-        List {
-            ProcessIdentitySection(
-                processIdentifier: process.pid,
-                uniqueProcessIdentifier: process.uniquePID,
-                parentProcessIdentifier: process.parentPID,
-                uid: process.uid,
-                gid: process.gid,
-                executablePath: process.executablePath,
-                executableUUID: process.executableUUID,
-                startDate: process.snapshot.startDate
-            )
-            ProcessSnapshotSection(snapshot: process.snapshot)
-            if let ioStatistics = process.ioStatistics {
-                ProcessIOSection(statistics: ioStatistics)
+        let process = model.process
+
+        GeometryReader { geometry in
+            let usesColumns = !dynamicTypeSize.isAccessibilitySize && geometry.size.width >= 300
+
+            VStack(spacing: 0) {
+                if let issue = model.snapshotIssue {
+                    Label(issue, systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(TraceTablePalette.chrome)
+                        .overlay(alignment: .bottom) { TraceTableRule() }
+                }
+
+                if usesColumns {
+                    MetricTableColumns {
+                        Text("Field")
+                    } value: {
+                        Text("Value")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .padding(.vertical, 8)
+                    .background(TraceTablePalette.chrome)
+                    .overlay(alignment: .bottom) { TraceTableRule() }
+                    .accessibilityHidden(true)
+                }
+
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ProcessIdentitySection(
+                            processIdentifier: process.pid,
+                            uniqueProcessIdentifier: process.uniquePID,
+                            parentProcessIdentifier: process.parentPID,
+                            uid: process.uid,
+                            gid: process.gid,
+                            executablePath: process.executablePath,
+                            executableUUID: process.executableUUID,
+                            startDate: process.snapshot.startDate
+                        )
+                        ProcessSnapshotSection(snapshot: process.snapshot)
+                        if let ioStatistics = process.ioStatistics {
+                            ProcessIOSection(statistics: ioStatistics)
+                        }
+                        ProcessThreadSummarySection(
+                            processName: process.name,
+                            summary: process.threadSummary,
+                            threads: process.threads
+                        )
+                        LiveMetricAvailabilitySection(
+                            status: model.liveStatus,
+                            sampledAt: model.liveSampledAt,
+                            retry: { Task { await refresh() } }
+                        )
+                        ForEach(model.sections) { section in
+                            ProcessMetricSamplesSection(section: section)
+                        }
+                    }
+                    .labeledContentStyle(MetricTableLabeledContentStyle())
+                }
+                .refreshable {
+                    await refresh()
+                }
             }
-            ProcessThreadSummarySection(
-                processName: process.name,
-                summary: process.threadSummary,
-                threads: process.threads
-            )
-            LiveMetricAvailabilitySection(
-                status: model.liveStatus,
-                retry: { Task { await model.load() } }
-            )
-            ForEach(model.sections) { section in
-                ProcessMetricSamplesSection(section: section)
-            }
+            .environment(\.metricColumnWidth, usesColumns ? geometry.size.width * 0.44 : nil)
         }
+        .background(TraceTablePalette.surface)
         .navigationTitle(process.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(TraceTablePalette.surface, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task { await model.load() }
-                } label: {
-                    Label("Refresh Metrics", systemImage: "arrow.clockwise")
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 1) {
+                    Text(process.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                    if let capturedAt = model.capturedAt {
+                        Text("Snapshot \(capturedAt, format: .dateTime.hour().minute().second())")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                .disabled(model.liveStatus == .loading)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if model.isRefreshingSnapshot {
+                    ProgressView()
+                        .accessibilityLabel("Refreshing snapshot")
+                } else {
+                    Button("Refresh Metrics", systemImage: "arrow.clockwise") {
+                        Task { await refresh() }
+                    }
+                }
             }
         }
-        .refreshable {
-            await model.load()
-        }
         .task(id: process.uniquePID) {
-            await model.load()
+            await model.loadLiveMetrics()
+        }
+    }
+
+    private func refresh() async {
+        if await model.refreshSnapshot(using: traceController.capture) {
+            await model.loadLiveMetrics()
+        }
+    }
+}
+
+private extension EnvironmentValues {
+    @Entry var metricColumnWidth: CGFloat? = nil
+}
+
+private struct MetricTableColumns<Label: View, Value: View>: View {
+    @Environment(\.metricColumnWidth) private var labelWidth
+    @ViewBuilder let label: Label
+    @ViewBuilder let value: Value
+
+    var body: some View {
+        if let labelWidth {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                label
+                    .padding(.horizontal, 12)
+                    .frame(width: labelWidth, alignment: .leading)
+                value
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .overlay(alignment: .leading) {
+                TraceTableRule(axis: .vertical)
+                    .padding(.leading, labelWidth)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 3) {
+                label
+                value
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct MetricTableLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MetricTableColumns {
+            configuration.label
+                .foregroundStyle(.secondary)
+        } value: {
+            configuration.content
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MetricTableSection<Content: View>: View {
+    let title: LocalizedStringResource
+    let note: LocalizedStringResource?
+    let content: Content
+
+    init(
+        _ title: LocalizedStringResource,
+        note: LocalizedStringResource? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.note = note
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(TraceTablePalette.chrome)
+                .overlay(alignment: .bottom) { TraceTableRule() }
+                .accessibilityAddTraits(.isHeader)
+
+            Group(subviews: content) { subviews in
+                ForEach(Array(subviews.enumerated()), id: \.element.id) { index, row in
+                    row
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(TraceTablePalette.row(at: index))
+                        .overlay(alignment: .bottom) { TraceTableRule() }
+                }
+            }
+
+            if let note {
+                Text(note)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }
@@ -78,35 +238,34 @@ private struct ProcessIdentitySection: View {
     let startDate: Date?
 
     var body: some View {
-        Section("Process") {
-            LabeledContent("PID", value: processIdentifier.formatted())
-            LabeledContent("Unique PID", value: uniqueProcessIdentifier.formatted())
+        MetricTableSection("Process") {
+            if let executablePath {
+                LabeledContent("Executable") {
+                    Text(executablePath)
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                }
+            }
+            LabeledContent("Process ID", value: processIdentifier.formatted(.number.grouping(.never)))
+            LabeledContent("Unique PID", value: uniqueProcessIdentifier.formatted(.number.grouping(.never)))
             if let parentProcessIdentifier {
-                LabeledContent("Parent PID", value: parentProcessIdentifier.formatted())
+                LabeledContent("Parent PID", value: parentProcessIdentifier.formatted(.number.grouping(.never)))
             }
             if let uid {
-                LabeledContent("UID", value: uid.formatted())
+                LabeledContent("UID", value: uid.formatted(.number.grouping(.never)))
             }
             if let gid {
-                LabeledContent("GID", value: gid.formatted())
+                LabeledContent("GID", value: gid.formatted(.number.grouping(.never)))
             }
             if let startDate {
                 LabeledContent("Started") {
                     Text(startDate, format: .dateTime.year().month().day().hour().minute().second())
-                        .multilineTextAlignment(.trailing)
                 }
             }
             if let executableUUID {
                 LabeledContent("Executable UUID") {
                     Text(executableUUID.uuidString)
-                        .multilineTextAlignment(.trailing)
-                        .textSelection(.enabled)
-                }
-            }
-            if let executablePath {
-                LabeledContent("Executable") {
-                    Text(executablePath)
-                        .multilineTextAlignment(.trailing)
+                        .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
             }
@@ -118,7 +277,7 @@ private struct ProcessSnapshotSection: View {
     let snapshot: TraceTaskSnapshot
 
     var body: some View {
-        Section {
+        MetricTableSection("Stackshot Snapshot") {
             ByteValueRow("Physical Footprint", bytes: snapshot.physicalFootprintBytes)
             ByteValueRow("Peak Resident Size", bytes: snapshot.maximumResidentBytes)
             LabeledContent("Faults", value: snapshot.faults.formatted())
@@ -134,10 +293,6 @@ private struct ProcessSnapshotSection: View {
             LabeledContent("Did Throttle") {
                 BooleanValueText(value: snapshot.didThrottle)
             }
-        } header: {
-            Text("Stackshot Snapshot")
-        } footer: {
-            Text("These values were captured with the process list and do not require live process access.")
         }
     }
 }
@@ -146,7 +301,7 @@ private struct ProcessIOSection: View {
     let statistics: TraceIOStatistics
 
     var body: some View {
-        Section {
+        MetricTableSection("Stackshot I/O", note: "Counters are cumulative for the lifetime of this process.") {
             CountAndBytesRow(title: "Disk Reads", count: statistics.diskReadsCount, bytes: statistics.diskReadsBytes)
             CountAndBytesRow(title: "Disk Writes", count: statistics.diskWritesCount, bytes: statistics.diskWritesBytes)
             CountAndBytesRow(title: "Paging I/O", count: statistics.pagingCount, bytes: statistics.pagingBytes)
@@ -160,10 +315,6 @@ private struct ProcessIOSection: View {
                     bytes: statistics.priorityBytes[priority.rawValue]
                 )
             }
-        } header: {
-            Text("Stackshot I/O")
-        } footer: {
-            Text("Counters are cumulative for the lifetime of this process.")
         }
     }
 }
@@ -174,7 +325,7 @@ private struct ProcessThreadSummarySection: View {
     let threads: [TraceThread]
 
     var body: some View {
-        Section("Threads") {
+        MetricTableSection("Threads") {
             LabeledContent("Thread Count", value: summary.count.formatted())
             LabeledContent("User CPU Time") {
                 MachTimeValueText(ticks: summary.totalUserTime)
@@ -208,8 +359,21 @@ private struct ProcessThreadSummarySection: View {
             NavigationLink {
                 ProcessThreadsView(processName: processName, threads: threads)
             } label: {
-                LabeledContent("Thread Details", value: threads.count.formatted())
+                LabeledContent {
+                    HStack {
+                        Text(threads.count, format: .number)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                } label: {
+                    Text("Thread Details")
+                        .foregroundStyle(Color.accentColor)
+                }
+                .frame(minHeight: 44)
             }
+            .buttonStyle(TraceTableButtonStyle())
         }
     }
 }
@@ -219,11 +383,26 @@ private struct ProcessThreadsView: View {
     let threads: [TraceThread]
 
     var body: some View {
-        List(threads) { thread in
-            ProcessThreadRow(thread: thread)
+        Group {
+            if threads.isEmpty {
+                ContentUnavailableView("No Threads in Trace", systemImage: "list.bullet")
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(threads.enumerated()), id: \.element.id) { index, thread in
+                            ProcessThreadRow(thread: thread)
+                                .background(TraceTablePalette.row(at: index))
+                                .overlay(alignment: .bottom) { TraceTableRule() }
+                        }
+                    }
+                }
+            }
         }
+        .background(TraceTablePalette.surface)
         .navigationTitle("\(processName) Threads")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(TraceTablePalette.surface, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
     }
 }
 
@@ -231,26 +410,28 @@ private struct ProcessThreadRow: View {
     let thread: TraceThread
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             if let name = thread.name {
                 Text(name)
-                    .font(.headline)
+                    .font(.subheadline.weight(.medium))
+                Text("ID \(thread.threadID, format: .number.grouping(.never))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             } else {
-                Text("Thread \(thread.threadID)")
-                    .font(.headline)
+                Text("Thread \(thread.threadID, format: .number.grouping(.never))")
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .textSelection(.enabled)
             }
-            Text("ID \(thread.threadID)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-            HStack {
-                if let state = thread.primaryState {
-                    Text(state.title)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    threadStatus
                 }
-                Text(TraceQoS.title(for: thread.effectiveQoS))
-                Text("Priority \(thread.basePriority)/\(thread.scheduledPriority)")
+                VStack(alignment: .leading, spacing: 2) {
+                    threadStatus
+                }
             }
-            .font(.subheadline)
+            .font(.caption)
             .foregroundStyle(.secondary)
             if thread.waitEvent != 0 {
                 Text("Wait Event \(thread.waitEventHex)")
@@ -259,36 +440,64 @@ private struct ProcessThreadRow: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var threadStatus: some View {
+        if let state = thread.primaryState {
+            Text(state.title)
+        }
+        Text(TraceQoS.title(for: thread.effectiveQoS))
+        Text("Priority \(thread.basePriority)/\(thread.scheduledPriority)")
     }
 }
 
 private struct LiveMetricAvailabilitySection: View {
     let status: LiveMetricStatus
+    let sampledAt: Date?
     let retry: () -> Void
 
     var body: some View {
-        Section("Live Metrics") {
-            switch status {
-            case .notRequested:
-                Label("Not Requested", systemImage: "minus.circle")
-                    .foregroundStyle(.secondary)
-            case .loading:
-                HStack {
-                    ProgressView()
-                    Text("Fetching Metrics")
-                }
-            case .available:
-                Label("Available", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            case .unavailable(let reason):
-                Label("Unavailable", systemImage: "lock.circle")
-                    .foregroundStyle(.orange)
-                Text(reason)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button("Try Again", action: retry)
+        MetricTableSection("Live Metrics") {
+            LabeledContent("Status") {
+                statusLabel
             }
+            if let sampledAt {
+                LabeledContent("Last Sampled") {
+                    Text(sampledAt, format: .dateTime.hour().minute().second())
+                }
+            }
+            if case .unavailable(let reason) = status {
+                LabeledContent("Details", value: reason)
+                Button("Try Again", action: retry)
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusLabel: some View {
+        switch status {
+        case .notRequested:
+            Label("Not Requested", systemImage: "minus.circle")
+                .foregroundStyle(.secondary)
+        case .loading:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Fetching Metrics")
+            }
+        case .available:
+            Label("Available", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.accentColor)
+        case .unavailable:
+            Label("Unavailable", systemImage: "lock.circle")
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -297,10 +506,16 @@ private struct ProcessMetricSamplesSection: View {
     let section: ProcessMetricSection
 
     var body: some View {
-        Section {
+        MetricTableSection(
+            section.kind.title,
+            note: section.kind.usesCumulativeCounters ? "Counters are cumulative. Refresh to observe changes." : nil
+        ) {
             if section.samples.isEmpty {
                 Text("No samples returned")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
             } else {
                 ForEach(section.samples) { sample in
                     ProcessMetricSampleRow(
@@ -309,12 +524,6 @@ private struct ProcessMetricSamplesSection: View {
                         isCumulative: sample.isCumulative
                     )
                 }
-            }
-        } header: {
-            Text(section.kind.title)
-        } footer: {
-            if section.kind.usesCumulativeCounters {
-                Text("Counters are cumulative. Refresh to observe changes.")
             }
         }
     }
@@ -327,9 +536,9 @@ private struct ProcessMetricSampleRow: View {
 
     var body: some View {
         LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .monospacedDigit()
+                    .textSelection(.enabled)
                 if isCumulative {
                     Text("Cumulative")
                         .font(.caption2)
@@ -368,7 +577,7 @@ private struct CountAndBytesRow: View {
 
     var body: some View {
         LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(Int64(clamping: bytes), format: .byteCount(style: .memory))
                     .monospacedDigit()
                 Text("\(count, format: .number) operations")
@@ -423,38 +632,61 @@ private struct MachTimeValueText: View {
 @MainActor
 @Observable
 private final class ProcessMetricsModel {
-    private let processIdentifier: Int32
-    private let processUID: UInt32?
-
+    private(set) var process: TraceProcess
+    private(set) var capturedAt: Date?
+    private(set) var snapshotIssue: String?
+    private(set) var isRefreshingSnapshot = false
     private(set) var sections: [ProcessMetricSection] = []
     private(set) var liveStatus = LiveMetricStatus.notRequested
+    private(set) var liveSampledAt: Date?
 
-    init(processIdentifier: Int32, processUID: UInt32?) {
-        self.processIdentifier = processIdentifier
-        self.processUID = processUID
+    init(process: TraceProcess, capturedAt: Date?) {
+        self.process = process
+        self.capturedAt = capturedAt
     }
 
-    func load() async {
+    func refreshSnapshot(using capture: @MainActor () async throws -> CapturedTrace) async -> Bool {
+        guard !isRefreshingSnapshot else { return false }
+        isRefreshingSnapshot = true
+        snapshotIssue = nil
+        defer { isRefreshingSnapshot = false }
+
+        do {
+            let trace = try await capture()
+            try Task.checkCancellation()
+            guard let updatedProcess = trace.processes.first(where: {
+                $0.uniquePID == process.uniquePID && $0.pid == process.pid
+            }) else {
+                snapshotIssue = String(localized: "The latest capture omitted this process. Showing the previous snapshot.")
+                return false
+            }
+            process = updatedProcess
+            capturedAt = trace.capturedAt
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            snapshotIssue = error.localizedDescription
+            return false
+        }
+    }
+
+    func loadLiveMetrics() async {
         guard liveStatus != .loading else { return }
-        sections = []
+        let previousStatus = liveStatus
         liveStatus = .loading
 
         do {
-            sections = try await ProcessMetricClient.fetch(processIdentifier: processIdentifier)
+            let samples = try await ProcessMetricClient.fetch(processIdentifier: process.pid)
+            try Task.checkCancellation()
+            sections = samples
+            liveSampledAt = .now
             liveStatus = .available
+        } catch is CancellationError {
+            liveStatus = previousStatus
         } catch {
-            liveStatus = .unavailable(reason(for: error))
+            liveStatus = Task.isCancelled ? previousStatus : .unavailable(error.localizedDescription)
         }
-    }
-
-    private func reason(for error: Error) -> String {
-        let applicationUID = UInt32(getuid())
-        if let processUID, processUID != applicationUID {
-            return String(
-                localized: "Protected process (UID \(processUID)). Live metrics are unavailable from app UID \(applicationUID)."
-            )
-        }
-        return error.localizedDescription
     }
 }
 
