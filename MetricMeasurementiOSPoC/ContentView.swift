@@ -269,7 +269,7 @@ private struct SystemTelemetryHeader: View {
     private var usedMemoryLabel: some View {
         let value = reading?.usedMemoryBytes.map { Text($0, format: .byteCount(style: .memory)) }
             ?? Text("—")
-        return Text("Used RAM \(value)")
+        return Text("RAM \(value)")
     }
 
     private var cpuLabel: some View {
