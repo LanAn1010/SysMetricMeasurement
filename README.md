@@ -1,3 +1,5 @@
+<img src="MetricMeasurementiOSPoC/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="MetricMeasurement app icon" width="120">
+
 # MetricMeasurement
 
 MetricMeasurement is a CocoaTop-inspired process monitor for iPhone. It displays live device-wide CPU and RAM usage alongside process snapshots from performance traces. [CocoaTop](https://github.com/D0m0/CocoaTop)
@@ -14,5 +16,3 @@ MetricMeasurement is a CocoaTop-inspired process monitor for iPhone. It displays
 1. Open `MetricMeasurementiOSPoC.xcodeproj` in Xcode.
 2. Select your development team under **Signing & Capabilities** for the app target.
 3. Select a connected iPhone and run the `MetricMeasurementiOSPoC` scheme.
-
-The deployment target is iOS 26.0. Trace collection uses private iOS interfaces. Capture and live CPU, memory, disk, and network samples depend on OS support and device permissions.
