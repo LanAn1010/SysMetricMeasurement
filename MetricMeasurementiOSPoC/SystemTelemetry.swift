@@ -1,11 +1,13 @@
 import Darwin
+import Foundation
 
 struct SystemTelemetryReading: Sendable {
-    let freeMemoryBytes: Int64?
+    let usedMemoryBytes: Int64?
     let cpuUsage: Double?
 }
 
 actor SystemTelemetrySampler {
+    private let physicalMemoryBytes = Int64(clamping: ProcessInfo.processInfo.physicalMemory)
     private var previousCPUTicks: CPUTicks?
 
     func sample() -> SystemTelemetryReading {
@@ -18,10 +20,10 @@ actor SystemTelemetrySampler {
         }
         previousCPUTicks = ticks
 
-        return SystemTelemetryReading(
-            freeMemoryBytes: freeMemoryBytes(from: host),
-            cpuUsage: usage
-        )
+        let usedMemoryBytes = freeMemoryBytes(from: host).map { freeBytes in
+            max(0, physicalMemoryBytes - freeBytes)
+        }
+        return SystemTelemetryReading(usedMemoryBytes: usedMemoryBytes, cpuUsage: usage)
     }
 
     private func freeMemoryBytes(from host: host_t) -> Int64? {

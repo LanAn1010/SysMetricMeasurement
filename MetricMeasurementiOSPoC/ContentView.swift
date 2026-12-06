@@ -231,11 +231,11 @@ private struct SystemTelemetryHeader: View {
         VStack(spacing: 1) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    freeMemoryLabel
+                    usedMemoryLabel
                     cpuLabel
                 }
                 VStack(spacing: 2) {
-                    freeMemoryLabel
+                    usedMemoryLabel
                     cpuLabel
                 }
             }
@@ -266,8 +266,8 @@ private struct SystemTelemetryHeader: View {
         }
     }
 
-    private var freeMemoryLabel: some View {
-        let value = reading?.freeMemoryBytes.map { Text($0, format: .byteCount(style: .memory)) }
+    private var usedMemoryLabel: some View {
+        let value = reading?.usedMemoryBytes.map { Text($0, format: .byteCount(style: .memory)) }
             ?? Text("—")
         return Text("Used RAM \(value)")
     }
