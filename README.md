@@ -1,4 +1,6 @@
-<img src="MetricMeasurementiOSPoC/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="MetricMeasurement app icon" width="120">
+<p align="center">
+  <img src="Design/README-AppIcon.png" alt="MetricMeasurement app icon" width="160" height="160">
+</p>
 
 # MetricMeasurement
 
