@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="Design/README-Banner.webp" alt="MetricMeasurement running on an iPhone" width="800">
+  <img src="Design/AppScreenshotHero.png" alt="MetricMeasurement running on an iPhone" width="800">
 </p>
 
 # MetricMeasurement
