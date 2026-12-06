@@ -13,6 +13,7 @@
 		A10000000000000000000006 /* ProcessMetricSampler.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* ProcessMetricSampler.m */; };
 		A10000000000000000000007 /* ProcessMetricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* ProcessMetricsView.swift */; };
 		A10000000000000000000008 /* SystemTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* SystemTelemetry.swift */; };
+		A10000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +27,7 @@
 		A20000000000000000000011 /* ProcessMetricSampler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProcessMetricSampler.h; sourceTree = "<group>"; };
 		A20000000000000000000012 /* ProcessMetricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessMetricsView.swift; sourceTree = "<group>"; };
 		A20000000000000000000013 /* SystemTelemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemTelemetry.swift; sourceTree = "<group>"; };
+		A20000000000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +52,7 @@
 		A40000000000000000000002 /* MetricMeasurementiOSPoC */ = {
 			isa = PBXGroup;
 			children = (
+				A20000000000000000000014 /* Assets.xcassets */,
 				A20000000000000000000007 /* MetricMeasurementiOSPoC-Bridging-Header.h */,
 				A20000000000000000000011 /* ProcessMetricSampler.h */,
 				A20000000000000000000010 /* ProcessMetricSampler.m */,
@@ -130,6 +133,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000009 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -173,6 +177,7 @@
 		A80000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
@@ -180,6 +185,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MeasurementPoC;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -198,6 +204,7 @@
 		A80000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
@@ -205,6 +212,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = MeasurementPoC;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.research.metricmeasurement-poc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

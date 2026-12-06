@@ -86,7 +86,6 @@ struct ContentView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if controller.isCapturing {
                     ProgressView()
-                        .accessibilityLabel("Capturing trace")
                 } else {
                     Button("Capture Trace", systemImage: "arrow.clockwise", action: capture)
                 }
@@ -157,16 +156,15 @@ struct ContentView: View {
     private var emptyState: some View {
         if controller.processes.isEmpty {
             if controller.isCapturing {
-                ProgressView("Capturing Trace…")
+                ProgressView("Capturing Trace..")
             } else {
                 ContentUnavailableView {
                     Label("No Trace Captured", systemImage: "list.bullet.rectangle")
                 } description: {
-                    Text("Capture a trace to list processes.")
+                    Text("Capture a trace to list processes")
                 } actions: {
                     Button("Capture Trace", action: capture)
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(.glass)
                 }
             }
         } else {
@@ -271,15 +269,13 @@ private struct SystemTelemetryHeader: View {
     private var freeMemoryLabel: some View {
         let value = reading?.freeMemoryBytes.map { Text($0, format: .byteCount(style: .memory)) }
             ?? Text("—")
-        return Text("Free \(value)")
-            .accessibilityLabel(Text("Free memory \(value)"))
+        return Text("Used RAM \(value)")
     }
 
     private var cpuLabel: some View {
         let value = reading?.cpuUsage.map { Text($0, format: .percent.precision(.fractionLength(1))) }
             ?? Text("—")
         return Text("CPU \(value)")
-            .accessibilityLabel(Text("CPU usage \(value)"))
     }
 }
 
