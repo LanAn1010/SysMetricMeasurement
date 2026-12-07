@@ -1,0 +1,50 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version
+          swift --version
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project MetricMeasurementiOSPoC.xcodeproj \
+            -scheme MetricMeasurementiOSPoC \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -allowProvisioningUpdates \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGN_STYLE=Manual
+
+      - name: Package unsigned IPA
+        run: |
+          echo "=== products tree ==="
+          find build/Build/Products -maxdepth 2 | head -50
+          APP=$(find build/Build/Products -name 'MetricMeasurementiOSPoC.app' -type d | head -n 1)
+          echo "APP=$APP"
+          test -n "$APP" && test -d "$APP"
+          rm -rf Payload SysMetricMeasurement-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -r SysMetricMeasurement-unsigned.ipa Payload
+          ls -lh SysMetricMeasurement-unsigned.ipa
+          unzip -l SysMetricMeasurement-unsigned.ipa | head -30
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SysMetricMeasurement-unsigned-ipa
+          path: SysMetricMeasurement-unsigned.ipa
+          if-no-files-found: error
