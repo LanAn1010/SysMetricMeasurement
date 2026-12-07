@@ -36,20 +36,20 @@
         
         Class managerClass = NSClassFromString(@"MXMProxyServiceManager");
         if (!managerClass) {
-            [self finish:completion url:nil error:[self err:@"MXMProxyServiceManager is unavailable"]];
+            [self finish:completion url:nil error:[self err:@"MXMProxyServiceManager 不可用"]];
             return;
         }
 
         id manager = ((id (*)(id, SEL))objc_msgSend)((id)managerClass, sel_registerName("shared"));
         
         if (!manager) {
-            [self finish:completion url:nil error:[self err:@"helper manager could not be created"]];
+            [self finish:completion url:nil error:[self err:@"无法创建辅助管理器"]];
             return;
         }
 
         void (^startReply)(BOOL, id, id, id) = ^(BOOL ok, id a, id b, id c) {
             if (!ok) {
-                [self finish:completion url:nil error:[self err:@"MetricMeasurementHelper rejected the trace start request"]];
+                [self finish:completion url:nil error:[self err:@"MetricMeasurementHelper 拒绝了跟踪启动请求"]];
                 return;
             }
 
@@ -59,14 +59,14 @@
                     void (^stopReply)(id, id, id, id, id, id, id) =
                         ^(id valueURL, id valueToken, id c, id d, id e, id f, id g) {
                             if (![valueURL isKindOfClass:[NSURL class]] || ![valueToken isKindOfClass:[NSString class]]) {
-                                [self finish:completion url:nil error:[self err:@"helper did not return a trace URL and sandbox token"]];
+                                [self finish:completion url:nil error:[self err:@"辅助进程未返回跟踪 URL 和沙盒令牌"]];
                                 return;
                             }
 
                             typedef int64_t (*SandboxExtensionConsume)(const char *);
                             SandboxExtensionConsume consume = (SandboxExtensionConsume)dlsym(RTLD_DEFAULT, "sandbox_extension_consume");
                             if (!consume || consume([(NSString *)valueToken UTF8String]) < 0) {
-                                [self finish:completion url:nil error:[self err:@"the returned sandbox extension could not be consumed"]];
+                                [self finish:completion url:nil error:[self err:@"无法使用返回的沙盒扩展"]];
                                 return;
                             }
 
