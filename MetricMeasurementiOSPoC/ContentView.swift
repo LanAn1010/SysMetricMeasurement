@@ -52,31 +52,31 @@ struct ContentView: View {
                 traceController: controller
             )
         }
-        .navigationTitle("Processes")
+        .navigationTitle("进程")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(TraceTablePalette.surface, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Button("Find Process", systemImage: "magnifyingglass") {
+                    Button("查找进程", systemImage: "magnifyingglass") {
                         isSearchPresented = true
                         isSearchFocused = true
                     }
 
                     if let traceURL = controller.trace?.url {
                         ShareLink(item: traceURL) {
-                            Label("Share Trace", systemImage: "square.and.arrow.up")
+                            Label("分享跟踪", systemImage: "square.and.arrow.up")
                         }
                         .disabled(controller.isCapturing)
                     }
                 } label: {
-                    Label("Process List Options", systemImage: "line.3.horizontal")
+                    Label("进程列表选项", systemImage: "line.3.horizontal")
                 }
             }
             ToolbarItem(placement: .principal) {
                 if dynamicTypeSize.isAccessibilitySize {
-                    Text("Processes")
+                    Text("进程")
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                 } else {
@@ -87,19 +87,19 @@ struct ContentView: View {
                 if controller.isCapturing {
                     ProgressView()
                 } else {
-                    Button("Capture Trace", systemImage: "arrow.clockwise", action: capture)
+                    Button("捕获跟踪", systemImage: "arrow.clockwise", action: capture)
                 }
             }
         }
         .alert(
-            "Capture Failed",
+            "捕获失败",
             isPresented: Binding(
                 get: { captureError != nil },
                 set: { if !$0 { captureError = nil } }
             ),
             presenting: captureError
         ) { _ in
-            Button("OK", role: .cancel) {}
+            Button("好", role: .cancel) {}
         } message: { error in
             Text(error)
         }
@@ -113,8 +113,8 @@ struct ContentView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("Name, PID, or executable path", text: $controller.searchText)
-                    .accessibilityLabel("Search Processes")
+                TextField("名称、PID 或可执行文件路径", text: $controller.searchText)
+                    .accessibilityLabel("搜索进程")
                     .focused($isSearchFocused)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -131,7 +131,7 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Clear Search")
+                    .accessibilityLabel("清除搜索")
                 }
             }
             .padding(.leading, 12)
@@ -139,7 +139,7 @@ struct ContentView: View {
             .frame(minHeight: 44)
             .background(TraceTablePalette.row(at: 1), in: .rect(cornerRadius: 8))
 
-            Button("Done") {
+            Button("完成") {
                 isSearchFocused = false
                 isSearchPresented = false
                 controller.searchText = ""
@@ -156,22 +156,22 @@ struct ContentView: View {
     private var emptyState: some View {
         if controller.processes.isEmpty {
             if controller.isCapturing {
-                ProgressView("Capturing Trace..")
+                ProgressView("正在捕获跟踪…")
             } else {
                 ContentUnavailableView {
-                    Label("No Trace Captured", systemImage: "list.bullet.rectangle")
+                    Label("未捕获到跟踪", systemImage: "list.bullet.rectangle")
                 } description: {
-                    Text("Capture a trace to list processes")
+                    Text("捕获一次跟踪以列出进程")
                 } actions: {
-                    Button("Capture Trace", action: capture)
+                    Button("捕获跟踪", action: capture)
                         .buttonStyle(.glass)
                 }
             }
         } else {
             ContentUnavailableView(
-                "No Matching Processes",
+                "没有匹配的进程",
                 systemImage: "magnifyingglass",
-                description: Text("Try a different name, PID, or path.")
+                description: Text("试试其他名称、PID 或路径。")
             )
         }
     }
@@ -183,12 +183,12 @@ struct ContentView: View {
 
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             if visibleCount == totalCount {
-                Text("Processes \(totalCount)")
+                Text("进程 \(totalCount)")
             } else {
-                Text("Processes \(visibleCount) / \(totalCount)")
+                Text("进程 \(visibleCount) / \(totalCount)")
             }
             Spacer(minLength: 0)
-            Text("Threads \(threadCount)")
+            Text("线程 \(threadCount)")
                 .foregroundStyle(.secondary)
         }
         .font(.caption.weight(.medium).monospacedDigit())
@@ -242,7 +242,7 @@ private struct SystemTelemetryHeader: View {
             .font(.subheadline.weight(.semibold))
 
             if let capturedAt {
-                Text("Captured \(capturedAt, format: .dateTime.hour().minute().second())")
+                Text("捕获于 \(capturedAt, format: .dateTime.hour().minute().second())")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -286,10 +286,10 @@ private enum ProcessColumn: CaseIterable, Identifiable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .command: "Command line"
+        case .command: "命令行"
         case .pid: "PID"
-        case .threads: "Threads"
-        case .footprint: "Footprint"
+        case .threads: "线程"
+        case .footprint: "内存占用"
         }
     }
 
@@ -388,7 +388,7 @@ private struct ProcessTable<EmptyState: View>: View {
     }
 
     private var sortDirection: LocalizedStringResource {
-        sortOrder == .forward ? "Ascending" : "Descending"
+        sortOrder == .forward ? "升序" : "降序"
     }
 
     private func sortHeader(_ column: ProcessColumn) -> some View {
@@ -415,7 +415,7 @@ private struct ProcessTable<EmptyState: View>: View {
         .buttonStyle(TraceTableButtonStyle())
         .accessibilityAddTraits(isSelected ? [.isHeader, .isSelected] : .isHeader)
         .accessibilityValue(isSelected ? Text(sortDirection) : Text(""))
-        .accessibilityHint("Sort by this column")
+        .accessibilityHint("按此列排序")
     }
 
     private var sortMenu: some View {
@@ -438,7 +438,7 @@ private struct ProcessTable<EmptyState: View>: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Sort Processes")
+        .accessibilityLabel("进程排序")
         .accessibilityValue(Text("\(Text(sortColumn.title)), \(Text(sortDirection))"))
     }
 }
@@ -481,21 +481,21 @@ private struct ProcessTableRow: View {
                         .accessibilityLabel("PID \(process.pid, format: .number.grouping(.never))")
                         .overlay(alignment: .trailing) { TraceTableRule(axis: .vertical) }
                     numberCell(Text(process.threadSummary.count, format: .number), width: columns.threadsWidth)
-                        .accessibilityLabel("Thread count \(process.threadSummary.count)")
+                        .accessibilityLabel("线程数 \(process.threadSummary.count)")
                         .overlay(alignment: .trailing) { TraceTableRule(axis: .vertical) }
                     numberCell(
                         Text(footprint, format: .byteCount(style: .memory)),
                         width: columns.footprintWidth
                     )
-                    .accessibilityLabel("Physical footprint \(footprint, format: .byteCount(style: .memory))")
+                    .accessibilityLabel("物理内存占用 \(footprint, format: .byteCount(style: .memory))")
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     command
                     VStack(alignment: .leading, spacing: 2) {
                         Text("PID \(process.pid, format: .number.grouping(.never))")
-                        Text("\(process.threadSummary.count) threads")
-                        Text("Footprint \(footprint, format: .byteCount(style: .memory))")
+                        Text("\(process.threadSummary.count) 个线程")
+                        Text("内存占用 \(footprint, format: .byteCount(style: .memory))")
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -648,7 +648,7 @@ private enum TraceCaptureClient {
     static func makeErr() -> NSError {
         NSError(
             domain: "MetricMeasurementiOSPoC", code: 1,
-            userInfo: [NSLocalizedDescriptionKey: "Trace capture failed"]
+            userInfo: [NSLocalizedDescriptionKey: "跟踪捕获失败"]
         )
     }
 }
