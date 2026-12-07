@@ -143,11 +143,11 @@ enum ATRCProcessParserError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingStackshot:
-            "the trace does not contain a kcdata stackshot"
+            "跟踪中不包含 kcdata 堆栈快照"
         case .malformedStackshot:
-            "kcdata stackshot is malformed or truncated"
+            "kcdata 堆栈快照格式错误或已截断"
         case .noProcesses:
-            "stackshot did not contain any task snapshots"
+            "堆栈快照中不包含任何任务快照"
         }
     }
 }
