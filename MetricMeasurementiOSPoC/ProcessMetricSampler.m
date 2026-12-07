@@ -101,7 +101,7 @@ static NSString * const ProcessMetricSamplerErrorDomain = @"ProcessMetricSampler
             RTLD_NOW
         );
         if (!handle) {
-            NSError *error = [self errorWithDescription:@"MetricMeasurement is unavailable on this device."];
+            NSError *error = [self errorWithDescription:@"此设备不支持 MetricMeasurement。"];
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
             return;
         }
@@ -128,7 +128,7 @@ static NSString * const ProcessMetricSamplerErrorDomain = @"ProcessMetricSampler
             }
             if (sampleCount == 0) {
                 NSError *error = [self errorWithDescription:
-                    @"No metrics were returned. The process may have exited or may be protected."];
+                    @"未返回任何指标，该进程可能已退出或受到保护。"];
                 dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
                 return;
             }
@@ -136,7 +136,7 @@ static NSString * const ProcessMetricSamplerErrorDomain = @"ProcessMetricSampler
             dispatch_async(dispatch_get_main_queue(), ^{ completion(sections, nil); });
         } @catch (NSException *exception) {
             NSError *error = [self errorWithDescription:
-                exception.reason ?: @"Metric collection failed."];
+                exception.reason ?: @"指标收集失败。"];
             dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, error); });
         }
     });
