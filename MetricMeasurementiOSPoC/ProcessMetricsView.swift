@@ -37,9 +37,9 @@ struct ProcessMetricsView: View {
 
                 if usesColumns {
                     MetricTableColumns {
-                        Text("Field")
+                        Text("字段")
                     } value: {
-                        Text("Value")
+                        Text("值")
                     }
                     .font(.caption.weight(.semibold))
                     .padding(.vertical, 8)
@@ -98,7 +98,7 @@ struct ProcessMetricsView: View {
                         .font(.headline)
                         .lineLimit(1)
                     if let capturedAt = model.capturedAt {
-                        Text("Snapshot \(capturedAt, format: .dateTime.hour().minute().second())")
+                        Text("快照 \(capturedAt, format: .dateTime.hour().minute().second())")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -110,9 +110,9 @@ struct ProcessMetricsView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if model.isRefreshingSnapshot {
                     ProgressView()
-                        .accessibilityLabel("Refreshing snapshot")
+                        .accessibilityLabel("正在刷新快照")
                 } else {
-                    Button("Refresh Metrics", systemImage: "arrow.clockwise") {
+                    Button("刷新指标", systemImage: "arrow.clockwise") {
                         Task { await refresh() }
                     }
                 }
@@ -238,18 +238,18 @@ private struct ProcessIdentitySection: View {
     let startDate: Date?
 
     var body: some View {
-        MetricTableSection("Process") {
+        MetricTableSection("进程") {
             if let executablePath {
-                LabeledContent("Executable") {
+                LabeledContent("可执行文件") {
                     Text(executablePath)
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
             }
-            LabeledContent("Process ID", value: processIdentifier.formatted(.number.grouping(.never)))
-            LabeledContent("Unique PID", value: uniqueProcessIdentifier.formatted(.number.grouping(.never)))
+            LabeledContent("进程 ID", value: processIdentifier.formatted(.number.grouping(.never)))
+            LabeledContent("唯一 PID", value: uniqueProcessIdentifier.formatted(.number.grouping(.never)))
             if let parentProcessIdentifier {
-                LabeledContent("Parent PID", value: parentProcessIdentifier.formatted(.number.grouping(.never)))
+                LabeledContent("父进程 PID", value: parentProcessIdentifier.formatted(.number.grouping(.never)))
             }
             if let uid {
                 LabeledContent("UID", value: uid.formatted(.number.grouping(.never)))
@@ -258,12 +258,12 @@ private struct ProcessIdentitySection: View {
                 LabeledContent("GID", value: gid.formatted(.number.grouping(.never)))
             }
             if let startDate {
-                LabeledContent("Started") {
+                LabeledContent("启动时间") {
                     Text(startDate, format: .dateTime.year().month().day().hour().minute().second())
                 }
             }
             if let executableUUID {
-                LabeledContent("Executable UUID") {
+                LabeledContent("可执行文件 UUID") {
                     Text(executableUUID.uuidString)
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
@@ -277,20 +277,20 @@ private struct ProcessSnapshotSection: View {
     let snapshot: TraceTaskSnapshot
 
     var body: some View {
-        MetricTableSection("Stackshot Snapshot") {
-            ByteValueRow("Physical Footprint", bytes: snapshot.physicalFootprintBytes)
-            ByteValueRow("Peak Resident Size", bytes: snapshot.maximumResidentBytes)
-            LabeledContent("Faults", value: snapshot.faults.formatted())
-            LabeledContent("Page-ins", value: snapshot.pageIns.formatted())
-            LabeledContent("Copy-on-write Faults", value: snapshot.copyOnWriteFaults.formatted())
-            LabeledContent("Suspend Count", value: snapshot.suspendCount.formatted())
-            LabeledContent("Latency QoS") {
+        MetricTableSection("堆栈快照") {
+            ByteValueRow("物理内存占用", bytes: snapshot.physicalFootprintBytes)
+            ByteValueRow("峰值常驻内存", bytes: snapshot.maximumResidentBytes)
+            LabeledContent("缺页次数", value: snapshot.faults.formatted())
+            LabeledContent("页面换入", value: snapshot.pageIns.formatted())
+            LabeledContent("写时复制缺页", value: snapshot.copyOnWriteFaults.formatted())
+            LabeledContent("挂起次数", value: snapshot.suspendCount.formatted())
+            LabeledContent("延迟 QoS") {
                 Text(TraceQoS.title(for: UInt8(clamping: snapshot.latencyQoS)))
             }
-            LabeledContent("Was Throttled") {
+            LabeledContent("是否被限流") {
                 BooleanValueText(value: snapshot.wasThrottled)
             }
-            LabeledContent("Did Throttle") {
+            LabeledContent("是否限流") {
                 BooleanValueText(value: snapshot.didThrottle)
             }
         }
@@ -301,13 +301,13 @@ private struct ProcessIOSection: View {
     let statistics: TraceIOStatistics
 
     var body: some View {
-        MetricTableSection("Stackshot I/O", note: "Counters are cumulative for the lifetime of this process.") {
-            CountAndBytesRow(title: "Disk Reads", count: statistics.diskReadsCount, bytes: statistics.diskReadsBytes)
-            CountAndBytesRow(title: "Disk Writes", count: statistics.diskWritesCount, bytes: statistics.diskWritesBytes)
-            CountAndBytesRow(title: "Paging I/O", count: statistics.pagingCount, bytes: statistics.pagingBytes)
-            CountAndBytesRow(title: "Non-paging I/O", count: statistics.nonPagingCount, bytes: statistics.nonPagingBytes)
-            CountAndBytesRow(title: "Data I/O", count: statistics.dataCount, bytes: statistics.dataBytes)
-            CountAndBytesRow(title: "Metadata I/O", count: statistics.metadataCount, bytes: statistics.metadataBytes)
+        MetricTableSection("堆栈快照 I/O", note: "计数器为该进程生命周期内的累计值。") {
+            CountAndBytesRow(title: "磁盘读取", count: statistics.diskReadsCount, bytes: statistics.diskReadsBytes)
+            CountAndBytesRow(title: "磁盘写入", count: statistics.diskWritesCount, bytes: statistics.diskWritesBytes)
+            CountAndBytesRow(title: "分页 I/O", count: statistics.pagingCount, bytes: statistics.pagingBytes)
+            CountAndBytesRow(title: "非分页 I/O", count: statistics.nonPagingCount, bytes: statistics.nonPagingBytes)
+            CountAndBytesRow(title: "数据 I/O", count: statistics.dataCount, bytes: statistics.dataBytes)
+            CountAndBytesRow(title: "元数据 I/O", count: statistics.metadataCount, bytes: statistics.metadataBytes)
             ForEach(TraceIOPriority.allCases) { priority in
                 CountAndBytesRow(
                     title: priority.title,
@@ -325,22 +325,22 @@ private struct ProcessThreadSummarySection: View {
     let threads: [TraceThread]
 
     var body: some View {
-        MetricTableSection("Threads") {
-            LabeledContent("Thread Count", value: summary.count.formatted())
-            LabeledContent("User CPU Time") {
+        MetricTableSection("线程") {
+            LabeledContent("线程数", value: summary.count.formatted())
+            LabeledContent("用户 CPU 时间") {
                 MachTimeValueText(ticks: summary.totalUserTime)
             }
-            LabeledContent("System CPU Time") {
+            LabeledContent("系统 CPU 时间") {
                 MachTimeValueText(ticks: summary.totalSystemTime)
             }
-            LabeledContent("System Calls", value: summary.totalSystemCalls.formatted())
+            LabeledContent("系统调用", value: summary.totalSystemCalls.formatted())
             if let minimum = summary.minimumBasePriority,
                let maximum = summary.maximumBasePriority {
-                PriorityRangeRow(title: "Base Priority", minimum: minimum, maximum: maximum)
+                PriorityRangeRow(title: "基础优先级", minimum: minimum, maximum: maximum)
             }
             if let minimum = summary.minimumScheduledPriority,
                let maximum = summary.maximumScheduledPriority {
-                PriorityRangeRow(title: "Scheduled Priority", minimum: minimum, maximum: maximum)
+                PriorityRangeRow(title: "调度优先级", minimum: minimum, maximum: maximum)
             }
             ForEach(summary.stateCounts) { stateCount in
                 LabeledContent {
@@ -368,7 +368,7 @@ private struct ProcessThreadSummarySection: View {
                             .accessibilityHidden(true)
                     }
                 } label: {
-                    Text("Thread Details")
+                    Text("线程详情")
                         .foregroundStyle(Color.accentColor)
                 }
                 .frame(minHeight: 44)
@@ -385,7 +385,7 @@ private struct ProcessThreadsView: View {
     var body: some View {
         Group {
             if threads.isEmpty {
-                ContentUnavailableView("No Threads in Trace", systemImage: "list.bullet")
+                ContentUnavailableView("跟踪中没有线程", systemImage: "list.bullet")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -399,7 +399,7 @@ private struct ProcessThreadsView: View {
             }
         }
         .background(TraceTablePalette.surface)
-        .navigationTitle("\(processName) Threads")
+        .navigationTitle("\(processName) 线程")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(TraceTablePalette.surface, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
@@ -419,7 +419,7 @@ private struct ProcessThreadRow: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             } else {
-                Text("Thread \(thread.threadID, format: .number.grouping(.never))")
+                Text("线程 \(thread.threadID, format: .number.grouping(.never))")
                     .font(.subheadline.weight(.medium).monospacedDigit())
                     .textSelection(.enabled)
             }
@@ -434,7 +434,7 @@ private struct ProcessThreadRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             if thread.waitEvent != 0 {
-                Text("Wait Event \(thread.waitEventHex)")
+                Text("等待事件 \(thread.waitEventHex)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -452,7 +452,7 @@ private struct ProcessThreadRow: View {
             Text(state.title)
         }
         Text(TraceQoS.title(for: thread.effectiveQoS))
-        Text("Priority \(thread.basePriority)/\(thread.scheduledPriority)")
+        Text("优先级 \(thread.basePriority)/\(thread.scheduledPriority)")
     }
 }
 
@@ -462,18 +462,18 @@ private struct LiveMetricAvailabilitySection: View {
     let retry: () -> Void
 
     var body: some View {
-        MetricTableSection("Live Metrics") {
-            LabeledContent("Status") {
+        MetricTableSection("实时指标") {
+            LabeledContent("状态") {
                 statusLabel
             }
             if let sampledAt {
-                LabeledContent("Last Sampled") {
+                LabeledContent("上次采样") {
                     Text(sampledAt, format: .dateTime.hour().minute().second())
                 }
             }
             if case .unavailable(let reason) = status {
-                LabeledContent("Details", value: reason)
-                Button("Try Again", action: retry)
+                LabeledContent("详情", value: reason)
+                Button("重试", action: retry)
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
@@ -485,18 +485,18 @@ private struct LiveMetricAvailabilitySection: View {
     private var statusLabel: some View {
         switch status {
         case .notRequested:
-            Label("Not Requested", systemImage: "minus.circle")
+            Label("未请求", systemImage: "minus.circle")
                 .foregroundStyle(.secondary)
         case .loading:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Fetching Metrics")
+                Text("正在获取指标")
             }
         case .available:
-            Label("Available", systemImage: "checkmark.circle.fill")
+            Label("可用", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Color.accentColor)
         case .unavailable:
-            Label("Unavailable", systemImage: "lock.circle")
+            Label("不可用", systemImage: "lock.circle")
                 .foregroundStyle(.secondary)
         }
     }
@@ -508,10 +508,10 @@ private struct ProcessMetricSamplesSection: View {
     var body: some View {
         MetricTableSection(
             section.kind.title,
-            note: section.kind.usesCumulativeCounters ? "Counters are cumulative. Refresh to observe changes." : nil
+            note: section.kind.usesCumulativeCounters ? "计数器为累计值，刷新以查看变化。" : nil
         ) {
             if section.samples.isEmpty {
-                Text("No samples returned")
+                Text("未返回采样数据")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
@@ -540,7 +540,7 @@ private struct ProcessMetricSampleRow: View {
                 Text(value)
                     .textSelection(.enabled)
                 if isCumulative {
-                    Text("Cumulative")
+                    Text("累计")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -580,7 +580,7 @@ private struct CountAndBytesRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Int64(clamping: bytes), format: .byteCount(style: .memory))
                     .monospacedDigit()
-                Text("\(count, format: .number) operations")
+                Text("\(count, format: .number) 次操作")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -613,9 +613,9 @@ private struct BooleanValueText: View {
 
     var body: some View {
         if value {
-            Text("Yes")
+            Text("是")
         } else {
-            Text("No")
+            Text("否")
         }
     }
 }
@@ -657,7 +657,7 @@ private final class ProcessMetricsModel {
             guard let updatedProcess = trace.processes.first(where: {
                 $0.uniquePID == process.uniquePID && $0.pid == process.pid
             }) else {
-                snapshotIssue = String(localized: "The latest capture omitted this process. Showing the previous snapshot.")
+                snapshotIssue = String(localized: "最新一次捕获未包含此进程，显示上一次快照。")
                 return false
             }
             process = updatedProcess
@@ -737,7 +737,7 @@ private struct ProcessMetricSample: Identifiable, Equatable, Sendable {
         case "ns":
             return (value / 1_000_000_000).formatted(
                 .number.precision(.fractionLength(0...3))
-            ) + " s"
+            ) + " 秒"
         default:
             let formatted = value.formatted(
                 .number.notation(.compactName).precision(.significantDigits(3))
@@ -758,9 +758,9 @@ private enum ProcessMetricKind: String, Identifiable, Equatable, Sendable {
     var title: LocalizedStringResource {
         switch self {
         case .cpu: "CPU"
-        case .memory: "Memory"
-        case .disk: "Disk I/O"
-        case .network: "Network"
+        case .memory: "内存"
+        case .disk: "磁盘 I/O"
+        case .network: "网络"
         }
     }
 
@@ -782,10 +782,10 @@ private enum TraceIOPriority: Int, CaseIterable, Identifiable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .priority0: "Priority 0 I/O"
-        case .priority1: "Priority 1 I/O"
-        case .priority2: "Priority 2 I/O"
-        case .priority3: "Priority 3 I/O"
+        case .priority0: "优先级 0 I/O"
+        case .priority1: "优先级 1 I/O"
+        case .priority2: "优先级 2 I/O"
+        case .priority3: "优先级 3 I/O"
         }
     }
 }
@@ -793,13 +793,13 @@ private enum TraceIOPriority: Int, CaseIterable, Identifiable {
 private enum TraceQoS {
     static func title(for value: UInt8) -> LocalizedStringResource {
         switch value {
-        case 1: "Maintenance"
-        case 2: "Background"
-        case 3: "Utility"
-        case 4: "Legacy"
-        case 5: "User Initiated"
-        case 6: "User Interactive"
-        default: "Unspecified"
+        case 1: "维护"
+        case 2: "后台"
+        case 3: "实用工具"
+        case 4: "旧版"
+        case 5: "用户发起"
+        case 6: "用户交互"
+        default: "未指定"
         }
     }
 }
@@ -821,12 +821,12 @@ private enum TraceMachTime {
 private extension TraceThreadState {
     var title: LocalizedStringResource {
         switch self {
-        case .waiting: "Waiting"
-        case .suspended: "Suspended"
-        case .running: "Running"
-        case .uninterruptible: "Uninterruptible"
-        case .terminating: "Terminating"
-        case .idle: "Idle"
+        case .waiting: "等待中"
+        case .suspended: "已挂起"
+        case .running: "运行中"
+        case .uninterruptible: "不可中断"
+        case .terminating: "正在终止"
+        case .idle: "空闲"
         }
     }
 }
@@ -888,7 +888,7 @@ private enum ProcessMetricClient {
         case invalidSample
 
         var errorDescription: String? {
-            "MetricMeasurement returned malformed metric data."
+            "MetricMeasurement 返回了格式错误的指标数据。"
         }
     }
 }
