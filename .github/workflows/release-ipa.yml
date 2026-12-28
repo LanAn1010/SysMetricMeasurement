@@ -1,26 +1,68 @@
-name: Upload IPA to Release
+name: Release unsigned IPA
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  upload:
-    runs-on: ubuntu-latest
+  release:
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: SysMetricMeasurement-unsigned-ipa
-          run-id: 47901386664
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: .
+      - name: Show Xcode version
+        run: |
+          ls /Applications | grep -i xcode || true
+          xcodebuild -version
+          swift --version
 
-      - name: Upload to release
-        run: gh release upload v1.0.0 SysMetricMeasurement-unsigned.ipa --clobber
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project MetricMeasurementiOSPoC.xcodeproj \
+            -scheme MetricMeasurementiOSPoC \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -allowProvisioningUpdates \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGN_STYLE=Manual
+
+      - name: Package unsigned IPA
+        run: |
+          echo "=== products tree ==="
+          find build/Build/Products -maxdepth 2 | head -50
+          APP=$(find build/Build/Products -name 'MetricMeasurementiOSPoC.app' -type d | head -n 1)
+          echo "APP=$APP"
+          test -n "$APP" && test -d "$APP"
+          rm -rf Payload SysMetricMeasurement-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -r SysMetricMeasurement-unsigned.ipa Payload
+          ls -lh SysMetricMeasurement-unsigned.ipa
+          unzip -l SysMetricMeasurement-unsigned.ipa | head -30
+
+      - name: Verify Info.plist version
+        run: |
+          APP=$(find build/Build/Products -name 'MetricMeasurementiOSPoC.app' -type d | head -n 1)
+          echo "APP=$APP"
+          plutil -p "$APP/Info.plist"
+          VERSION=$(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist")
+          echo "CFBundleShortVersionString=$VERSION"
+          test "$VERSION" = "1.0.1"
+          BUILD=$(plutil -extract CFBundleVersion raw "$APP/Info.plist")
+          echo "CFBundleVersion=$BUILD"
+          test "$BUILD" = "2"
+
+      - name: Create release v1.0.1
+        run: |
+          gh release create v1.0.1 SysMetricMeasurement-unsigned.ipa \
+            --title "v1.0.1" \
+            --notes "MetricTop 1.0.1 (build 2). Unsigned IPA. Fix: add MARKETING_VERSION/CURRENT_PROJECT_VERSION so Info.plist contains CFBundleShortVersionString (LiveContainer no longer shows Unknown)."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
